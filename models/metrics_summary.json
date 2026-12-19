@@ -1,0 +1,61 @@
+{
+  "overall": {
+    "Ridge_Linear": {
+      "val": {
+        "MAE": 3.155,
+        "RMSE": 4.204,
+        "R2": 0.8475
+      },
+      "test": {
+        "MAE": 3.243,
+        "RMSE": 4.277,
+        "R2": 0.8297
+      }
+    },
+    "Random_Forest": {
+      "best_params": {
+        "n_estimators": 200,
+        "max_depth": null
+      },
+      "val": {
+        "MAE": 2.7,
+        "RMSE": 3.899,
+        "R2": 0.8688
+      },
+      "test": {
+        "MAE": 2.87,
+        "RMSE": 4.027,
+        "R2": 0.849
+      }
+    },
+    "Gradient_Boosting": {
+      "val": {
+        "MAE": 2.564,
+        "RMSE": 3.649,
+        "R2": 0.8851
+      },
+      "test": {
+        "MAE": 2.726,
+        "RMSE": 3.801,
+        "R2": 0.8655
+      }
+    }
+  },
+  "peak_hours_18_22": {
+    "Ridge_Linear": {
+      "MAE": 3.265,
+      "RMSE": 4.422,
+      "R2": 0.599
+    },
+    "Random_Forest": {
+      "MAE": 3.775,
+      "RMSE": 4.984,
+      "R2": 0.4906
+    },
+    "Gradient_Boosting": {
+      "MAE": 3.204,
+      "RMSE": 4.307,
+      "R2": 0.6196
+    }
+  }
+}
