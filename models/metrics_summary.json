@@ -1,61 +1,99 @@
 {
-  "overall": {
+  "dataset_source": "Synthetic benchmark generated via src/make_data.py (seed=42, 120 hourly days)",
+  "row_accounting": {
+    "raw_rows": 2880,
+    "warmup_dropped_24h": 24,
+    "missing_target_rows_dropped": 40,
+    "sensor_glitches_replaced": 3,
+    "clean_rows": 2816
+  },
+  "splits": {
+    "train": 1971,
+    "val": 422,
+    "test": 423
+  },
+  "baselines_test": {
+    "Naive_Lag_1h": {
+      "overall": {
+        "MAE": 5.485,
+        "RMSE": 7.265,
+        "R2": 0.5086
+      },
+      "peak_18_22": {
+        "MAE": 6.517,
+        "RMSE": 8.34,
+        "R2": -0.4263
+      }
+    },
+    "Naive_Lag_24h": {
+      "overall": {
+        "MAE": 4.719,
+        "RMSE": 6.196,
+        "R2": 0.6426
+      },
+      "peak_18_22": {
+        "MAE": 5.945,
+        "RMSE": 7.812,
+        "R2": -0.2513
+      }
+    }
+  },
+  "models": {
     "Ridge_Linear": {
       "val": {
-        "MAE": 3.155,
-        "RMSE": 4.204,
-        "R2": 0.8475
+        "MAE": 3.156,
+        "RMSE": 4.198,
+        "R2": 0.848
       },
       "test": {
-        "MAE": 3.243,
-        "RMSE": 4.277,
-        "R2": 0.8297
+        "MAE": 3.228,
+        "RMSE": 4.248,
+        "R2": 0.832
+      },
+      "peak_18_22": {
+        "MAE": 3.234,
+        "RMSE": 4.314,
+        "R2": 0.6184
       }
     },
     "Random_Forest": {
       "best_params": {
         "n_estimators": 200,
-        "max_depth": null
+        "max_depth": 12
       },
       "val": {
-        "MAE": 2.7,
-        "RMSE": 3.899,
-        "R2": 0.8688
+        "MAE": 2.73,
+        "RMSE": 3.925,
+        "R2": 0.8671
       },
       "test": {
-        "MAE": 2.87,
-        "RMSE": 4.027,
-        "R2": 0.849
+        "MAE": 2.906,
+        "RMSE": 4.041,
+        "R2": 0.848
+      },
+      "peak_18_22": {
+        "MAE": 3.761,
+        "RMSE": 4.929,
+        "R2": 0.5019
       }
     },
-    "Gradient_Boosting": {
+    "HistGradientBoosting": {
+      "estimator": "HistGradientBoostingRegressor",
       "val": {
-        "MAE": 2.564,
-        "RMSE": 3.649,
-        "R2": 0.8851
+        "MAE": 2.601,
+        "RMSE": 3.68,
+        "R2": 0.8832
       },
       "test": {
-        "MAE": 2.726,
-        "RMSE": 3.801,
-        "R2": 0.8655
+        "MAE": 2.716,
+        "RMSE": 3.778,
+        "R2": 0.8671
+      },
+      "peak_18_22": {
+        "MAE": 3.235,
+        "RMSE": 4.234,
+        "R2": 0.6324
       }
-    }
-  },
-  "peak_hours_18_22": {
-    "Ridge_Linear": {
-      "MAE": 3.265,
-      "RMSE": 4.422,
-      "R2": 0.599
-    },
-    "Random_Forest": {
-      "MAE": 3.775,
-      "RMSE": 4.984,
-      "R2": 0.4906
-    },
-    "Gradient_Boosting": {
-      "MAE": 3.204,
-      "RMSE": 4.307,
-      "R2": 0.6196
     }
   }
 }

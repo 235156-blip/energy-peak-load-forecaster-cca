@@ -1,4 +1,4 @@
-"""Modern Streamlit Dashboard for Energy Consumption & Peak Load Forecasting."""
+"""Streamlit Dashboard for Energy Consumption & Peak Load Forecasting."""
 import json
 import os
 import joblib
@@ -13,85 +13,22 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# Custom CSS for clean cards, typography, and modern spacing
 st.markdown("""
 <style>
-    .main {
-        background-color: #f8fafc;
-    }
     .hero-card {
         background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #0284c7 100%);
         color: white;
-        padding: 1.6rem 2rem;
-        border-radius: 16px;
-        margin-bottom: 1.25rem;
-        box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
-    }
-    .hero-title {
-        font-size: 2rem;
-        font-weight: 700;
-        margin: 0;
-        letter-spacing: -0.02em;
-    }
-    .hero-subtitle {
-        font-size: 0.98rem;
-        color: #cbd5e1;
-        margin-top: 0.35rem;
-    }
-    .badge {
-        display: inline-block;
-        padding: 0.25rem 0.7rem;
-        border-radius: 999px;
-        font-size: 0.78rem;
-        font-weight: 600;
-        margin-right: 0.4rem;
-        margin-top: 0.65rem;
-        background: rgba(255, 255, 255, 0.16);
-        color: #e2e8f0;
-    }
-    .result-card {
-        padding: 1.5rem;
+        padding: 1.4rem 1.8rem;
         border-radius: 14px;
-        border: 1px solid #e2e8f0;
-        background: white;
-        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
-        text-align: center;
+        margin-bottom: 1rem;
     }
-    .result-value {
-        font-size: 2.6rem;
-        font-weight: 800;
-        color: #0f172a;
-        margin: 0.2rem 0;
+    .hero-title { font-size: 1.85rem; font-weight: 700; margin: 0; }
+    .hero-subtitle { font-size: 0.95rem; color: #cbd5e1; margin-top: 0.3rem; }
+    .result-card {
+        padding: 1.4rem; border-radius: 12px; border: 1px solid #e2e8f0;
+        background: white; text-align: center;
     }
-    .result-label {
-        font-size: 0.85rem;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-        color: #64748b;
-        font-weight: 600;
-    }
-    .status-peak {
-        display: inline-block;
-        padding: 0.35rem 0.9rem;
-        border-radius: 999px;
-        background-color: #fef2f2;
-        color: #dc2626;
-        border: 1px solid #fecaca;
-        font-weight: 600;
-        font-size: 0.85rem;
-        margin-top: 0.4rem;
-    }
-    .status-normal {
-        display: inline-block;
-        padding: 0.35rem 0.9rem;
-        border-radius: 999px;
-        background-color: #f0fdf4;
-        color: #16a34a;
-        border: 1px solid #bbf7d0;
-        font-weight: 600;
-        font-size: 0.85rem;
-        margin-top: 0.4rem;
-    }
+    .result-value { font-size: 2.4rem; font-weight: 800; color: #0f172a; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -100,9 +37,9 @@ st.markdown("""
 def load_models(model_dir="models"):
     models = {}
     for name, fname in [
-        ("Gradient Boosting", "peak_load_gb_model.joblib"),
+        ("HistGradientBoosting", "peak_load_gb_model.joblib"),
         ("Random Forest", "peak_load_rf_model.joblib"),
-        ("Linear Regression (Ridge)", "peak_load_ridge_model.joblib"),
+        ("Ridge Linear", "peak_load_ridge_model.joblib"),
     ]:
         path = os.path.join(model_dir, fname)
         if os.path.exists(path):
@@ -118,25 +55,27 @@ def load_metrics(path="models/metrics_summary.json"):
     return None
 
 
-def validate_inputs(hour, temp_c, humidity_pct, lag_1h, lag_24h, roll_mean_6h):
+def derive_regime(hour: int, day_type: str) -> str:
+    if 8 <= hour <= 18 and day_type == "Weekday":
+        return "Office_Active"
+    if 18 <= hour <= 23:
+        return "Evening_Peak"
+    return "Base_Night"
+
+
+def validate_inputs(temp_c, humidity_pct, lag_1h, lag_24h, roll_mean_6h):
     errors = []
-    if not (0 <= hour <= 23):
-        errors.append("Hour of day must be between 0 and 23.")
     if not (-10.0 <= temp_c <= 55.0):
         errors.append("Temperature must be within -10°C to 55°C.")
     if not (5.0 <= humidity_pct <= 100.0):
         errors.append("Humidity must be within 5% to 100%.")
-    for label, val in [
-        ("1h Lag Load", lag_1h),
-        ("24h Lag Load", lag_24h),
-        ("6h Rolling Mean Load", roll_mean_6h),
-    ]:
+    for label, val in [("1h Lag Load", lag_1h), ("24h Lag Load", lag_24h), ("6h Rolling Mean", roll_mean_6h)]:
         if val < 0.0 or val > 250.0:
             errors.append(f"{label} must be between 0 and 250 kWh.")
     return errors
 
 
-def build_feature_row(hour, day_of_week, day_type, load_regime, temp_c, humidity_pct, lag_1h, lag_24h, roll_mean_6h, roll_std_6h):
+def build_row(hour, day_of_week, day_type, load_regime, temp_c, humidity_pct, lag_1h, lag_24h, roll_mean_6h, roll_std_6h):
     return pd.DataFrame([{
         "hour": hour,
         "day_of_week": day_of_week,
@@ -156,157 +95,95 @@ def build_feature_row(hour, day_of_week, day_type, load_regime, temp_c, humidity
 
 models = load_models()
 metrics = load_metrics()
-
 if not models:
-    st.error("No trained model files found in `models/`. Run `python src/train_pipeline.py` first.")
+    st.error("No models found in `models/`. Run `python src/train_pipeline.py` first.")
     st.stop()
 
-# Hero Header
 st.markdown("""
 <div class="hero-card">
     <div class="hero-title">⚡ Energy Consumption & Peak Load Forecaster</div>
-    <div class="hero-subtitle">Data Science CCA · Air University Kamra Campus (BSCS-F23 VII) · Leak-Free Time-Series Forecasting</div>
-    <span class="badge">Chronological 70/15/15 Split</span>
-    <span class="badge">Peak Window: 18:00–22:00</span>
-    <span class="badge">3 Permitted Models</span>
+    <div class="hero-subtitle">Data Science CCA · Air University Kamra Campus (BSCS-F23 VII) · Leak-Free Lag Pipeline</div>
 </div>
 """, unsafe_allow_html=True)
 
-# Sidebar Controls
 with st.sidebar:
     st.header("⚙️ Forecast Controls")
     model_choice = st.selectbox("Predictive Model", list(models.keys()), index=0)
-
-    st.subheader("📅 Time & Regime")
-    hour = st.slider("Hour of Day", min_value=0, max_value=23, value=20)
+    hour = st.slider("Hour of Day", 0, 23, 20)
     day_type = st.radio("Day Type", ["Weekday", "Weekend"], horizontal=True)
     day_names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-    default_day = 5 if day_type == "Weekend" else 2
-    day_label = st.selectbox("Day of Week", day_names, index=default_day)
+    day_label = st.selectbox("Day of Week", day_names, index=5 if day_type == "Weekend" else 2)
     day_of_week = day_names.index(day_label)
-    load_regime = st.selectbox("Operational Regime", ["Evening_Peak", "Office_Active", "Base_Night"])
+    load_regime = derive_regime(hour, day_type)
+    st.caption(f"Auto-derived Regime: **{load_regime}**")
 
-    st.subheader("🌤️ Weather Conditions")
-    temp_c = st.number_input("Ambient Temperature (°C)", min_value=-10.0, max_value=55.0, value=34.5, step=0.5)
-    humidity_pct = st.slider("Relative Humidity (%)", min_value=5.0, max_value=100.0, value=52.0, step=1.0)
+    temp_c = st.number_input("Ambient Temperature (°C)", -10.0, 55.0, 34.5, 0.5)
+    humidity_pct = st.slider("Relative Humidity (%)", 5.0, 100.0, 52.0, 1.0)
+    lag_1h = st.number_input("Previous 1h Load (kWh)", 0.0, 250.0, 36.0, 0.5)
+    lag_24h = st.number_input("Previous 24h Load (kWh)", 0.0, 250.0, 39.5, 0.5)
+    roll_mean_6h = st.number_input("Past 6h Rolling Mean (kWh)", 0.0, 250.0, 32.0, 0.5)
+    roll_std_6h = st.number_input("Past 6h Rolling Std (kWh)", 0.0, 100.0, 4.2, 0.2)
 
-    st.subheader("📈 Historical Load Lags")
-    lag_1h = st.number_input("Previous 1h Load (kWh)", min_value=0.0, max_value=250.0, value=36.0, step=0.5)
-    lag_24h = st.number_input("Previous 24h Load (kWh)", min_value=0.0, max_value=250.0, value=39.5, step=0.5)
-    roll_mean_6h = st.number_input("Past 6h Rolling Mean (kWh)", min_value=0.0, max_value=250.0, value=32.0, step=0.5)
-    roll_std_6h = st.number_input("Past 6h Rolling Std (kWh)", min_value=0.0, max_value=100.0, value=4.2, step=0.2)
-
-    run_btn = st.button("🚀 Generate Forecast", type="primary", use_container_width=True)
-
-# Main Tabs
-tab1, tab2, tab3 = st.tabs(["🔮 Live Forecast", "📊 Model Comparison", "ℹ️ Project & CCA Notes"])
+tab1, tab2 = st.tabs(["🔮 Live Forecast", "📊 Test Benchmarks & Baselines"])
 
 with tab1:
-    errs = validate_inputs(hour, temp_c, humidity_pct, lag_1h, lag_24h, roll_mean_6h)
+    errs = validate_inputs(temp_c, humidity_pct, lag_1h, lag_24h, roll_mean_6h)
     if errs:
         for e in errs:
             st.error(e)
     else:
-        row = build_feature_row(
-            hour, day_of_week, day_type, load_regime,
-            temp_c, humidity_pct, lag_1h, lag_24h, roll_mean_6h, roll_std_6h
-        )
+        row = build_row(hour, day_of_week, day_type, load_regime, temp_c, humidity_pct, lag_1h, lag_24h, roll_mean_6h, roll_std_6h)
         pred_kwh = float(models[model_choice].predict(row)[0])
-        delta_vs_lag = pred_kwh - lag_1h
         is_peak = (18 <= hour <= 22) or (pred_kwh >= 42.0)
 
-        # KPI Row
         c1, c2, c3, c4 = st.columns(4)
-        c1.metric("Predicted Load", f"{pred_kwh:.2f} kWh", f"{delta_vs_lag:+.2f} vs 1h lag")
+        c1.metric("Predicted Load", f"{pred_kwh:.2f} kWh", f"{pred_kwh - lag_1h:+.2f} vs 1h lag")
         c2.metric("Selected Hour", f"{hour:02d}:00", "Peak Window" if 18 <= hour <= 22 else "Off-Peak")
         c3.metric("Ambient Temp", f"{temp_c:.1f} °C", f"{humidity_pct:.0f}% RH")
-        c4.metric("Active Model", model_choice.split(" ")[0], day_type)
+        c4.metric("Active Model", "HGB" if "Gradient" in model_choice else model_choice, day_type)
 
-        st.markdown("")
-
-        # Main Prediction Card + 24-hour curve
         left, right = st.columns([1, 2])
         with left:
-            badge_html = (
-                '<span class="status-peak">⚠️ Peak / High-Demand Advisory</span>'
-                if is_peak else
-                '<span class="status-normal">✅ Normal / Off-Peak Load</span>'
-            )
             st.markdown(f"""
             <div class="result-card">
-                <div class="result-label">Hourly Consumption Forecast</div>
-                <div class="result-value">{pred_kwh:.2f} <span style="font-size:1.1rem;color:#64748b;">kWh</span></div>
-                <div style="color:#475569;font-size:0.9rem;">{model_choice} · {day_label}, {hour:02d}:00</div>
-                {badge_html}
+                <div style="color:#64748b;font-size:0.85rem;font-weight:600;">HOURLY FORECAST</div>
+                <div class="result-value">{pred_kwh:.2f} kWh</div>
+                <div style="color:#475569;">{model_choice} · {load_regime}</div>
             </div>
             """, unsafe_allow_html=True)
-
-            st.markdown("")
             if is_peak:
-                st.warning("Consider staggering heavy HVAC compressors, water heaters, or EV charging outside 18:00–22:00 to reduce peak stress.")
+                st.warning("Peak / High-Demand Advisory: Shift non-essential loads outside 18:00–22:00.")
             else:
-                st.info("Load profile is within typical off-peak capacity.")
+                st.info("Off-peak / moderate load profile.")
 
-            # Compare all 3 models for this exact input
-            st.markdown("**All Models for Current Input**")
-            comp_rows = []
-            for m_name, m_obj in models.items():
-                p = float(m_obj.predict(row)[0])
-                comp_rows.append({"Model": m_name, "Predicted (kWh)": round(p, 2)})
-            st.dataframe(pd.DataFrame(comp_rows), use_container_width=True, hide_index=True)
+            comp = [{"Model": m, "Predicted (kWh)": round(float(obj.predict(row)[0]), 2)} for m, obj in models.items()]
+            st.dataframe(pd.DataFrame(comp), use_container_width=True, hide_index=True)
 
         with right:
-            st.subheader("Simulated 24-Hour Load Profile (Same Conditions)")
             hours = list(range(24))
-            preds_24h = []
-            for h in hours:
-                regime_h = (
-                    "Office_Active" if (8 <= h <= 18 and day_type == "Weekday")
-                    else ("Evening_Peak" if 18 <= h <= 23 else "Base_Night")
-                )
-                r_h = build_feature_row(
-                    h, day_of_week, day_type, regime_h,
-                    temp_c, humidity_pct, lag_1h, lag_24h, roll_mean_6h, roll_std_6h
-                )
-                preds_24h.append(float(models[model_choice].predict(r_h)[0]))
-            chart_df = pd.DataFrame({"Hour": hours, "Forecast (kWh)": preds_24h}).set_index("Hour")
-            st.line_chart(chart_df, color="#0284c7", height=330)
+            preds_24h = [
+                float(models[model_choice].predict(
+                    build_row(h, day_of_week, day_type, derive_regime(h, day_type), temp_c, humidity_pct, lag_1h, lag_24h, roll_mean_6h, roll_std_6h)
+                )[0])
+                for h in hours
+            ]
+            st.line_chart(pd.DataFrame({"Hour": hours, "Forecast (kWh)": preds_24h}).set_index("Hour"), height=320)
 
 with tab2:
-    st.subheader("Held-Out Test Set Evaluation (Overall vs. Peak 18:00–22:00)")
     if metrics:
-        overall = metrics.get("overall", {})
-        peak = metrics.get("peak_hours_18_22", {})
         rows = []
-        for k in overall:
-            t = overall[k]["test"]
-            p = peak.get(k, peak.get(f"{k}_Peak", {}))
+        for name, m in metrics.get("baselines_test", {}).items():
             rows.append({
-                "Model": k.replace("_", " "),
-                "Overall MAE": t.get("MAE"),
-                "Overall RMSE": t.get("RMSE"),
-                "Overall R²": t.get("R2"),
-                "Peak MAE": p.get("MAE"),
-                "Peak RMSE": p.get("RMSE"),
-                "Peak R²": p.get("R2"),
+                "Model / Baseline": name,
+                "Test MAE": m["overall"]["MAE"], "Test RMSE": m["overall"]["RMSE"], "Test R²": m["overall"]["R2"],
+                "Peak MAE": m["peak_18_22"]["MAE"], "Peak RMSE": m["peak_18_22"]["RMSE"], "Peak R²": m["peak_18_22"]["R2"],
             })
-        perf_df = pd.DataFrame(rows)
-        st.dataframe(perf_df, use_container_width=True, hide_index=True)
-
-        c_a, c_b = st.columns(2)
-        with c_a:
-            st.markdown("**Overall Test RMSE (Lower is Better)**")
-            st.bar_chart(perf_df.set_index("Model")[["Overall RMSE", "Peak RMSE"]], height=260)
-        with c_b:
-            st.markdown("**Test R² Score (Higher is Better)**")
-            st.bar_chart(perf_df.set_index("Model")[["Overall R²", "Peak R²"]], height=260)
+        for name, m in metrics.get("models", {}).items():
+            rows.append({
+                "Model / Baseline": name,
+                "Test MAE": m["test"]["MAE"], "Test RMSE": m["test"]["RMSE"], "Test R²": m["test"]["R2"],
+                "Peak MAE": m["peak_18_22"]["MAE"], "Peak RMSE": m["peak_18_22"]["RMSE"], "Peak R²": m["peak_18_22"]["R2"],
+            })
+        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
     else:
         st.info("Run `python src/train_pipeline.py` to generate `models/metrics_summary.json`.")
-
-with tab3:
-    st.markdown("""
-    ### About This Project
-    * **Leak-Free Pipeline:** Chronological 70% / 15% / 15% split with past-only forward-fill and rolling/lag features.
-    * **Peak-Window Analysis:** Evaluates sudden irregular spikes separately between **18:00–22:00**.
-    * **Power BI Integration:** Exported dataset saved at `powerbi/powerbi_energy_forecast.csv` with residuals and peak flags.
-    """)
